@@ -441,8 +441,12 @@ nv30_miptree_create(struct pipe_screen *pscreen,
    d = (pt->target == PIPE_TEXTURE_3D) ? pt->depth0 : 1;
    blocksz = util_format_get_blocksize(pt->format);
 
+   /* RT_FORMAT has one TYPE and one log2(w)/log2(h) for colour and zeta
+    * together, so a mixed-bpp swizzled pair addresses zeta wrongly.
+    */
    if ((pt->target == PIPE_TEXTURE_RECT) ||
        (pt->bind & PIPE_BIND_SCANOUT) ||
+       (pt->bind & (PIPE_BIND_DEPTH_STENCIL | PIPE_BIND_RENDER_TARGET)) ||
        !util_is_power_of_two_or_zero(pt->width0) ||
        !util_is_power_of_two_or_zero(pt->height0) ||
        !util_is_power_of_two_or_zero(pt->depth0) ||
