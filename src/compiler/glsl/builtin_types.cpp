@@ -311,6 +311,10 @@ _mesa_glsl_initialize_types(struct _mesa_glsl_parse_state *state)
       add_type(symbols, &glsl_type_builtin_sampler2DRectShadow);
    }
 
+   /* EXT_shadow_samplers brings sampler2DShadow to ESSL 1.00. */
+   if (state->EXT_shadow_samplers_enable)
+      add_type(symbols, &glsl_type_builtin_sampler2DShadow);
+
    if (state->EXT_gpu_shader4_enable) {
       add_type(symbols, &glsl_type_builtin_uint);
       add_type(symbols, &glsl_type_builtin_uvec2);
