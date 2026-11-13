@@ -169,6 +169,17 @@ _nouveau_fence_update(struct nouveau_screen *screen, bool flushed)
       return;
    fence_list->sequence_ack = sequence;
 
+   /* Ignore a sequence that matches no pending fence.  It is read out of a
+    * buffer the gpu writes the last completed sequence into, and a bogus
+    * readback would otherwise retire the whole list, telling the caller the
+    * gpu is done with buffers it is still reading.
+    */
+   for (fence = fence_list->head; fence; fence = fence->next)
+      if (fence->sequence == fence_list->sequence_ack)
+         break;
+   if (!fence)
+      goto flush;
+
    for (fence = fence_list->head; fence; fence = next) {
       next = fence->next;
       sequence = fence->sequence;
@@ -185,8 +196,9 @@ _nouveau_fence_update(struct nouveau_screen *screen, bool flushed)
    if (!next)
       fence_list->tail = NULL;
 
+flush:
    if (flushed) {
-      for (fence = next; fence; fence = fence->next)
+      for (fence = fence_list->head; fence; fence = fence->next)
          if (fence->state == NOUVEAU_FENCE_STATE_EMITTED)
             fence->state = NOUVEAU_FENCE_STATE_FLUSHED;
    }
