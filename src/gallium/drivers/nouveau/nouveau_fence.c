@@ -145,6 +145,21 @@ nouveau_fence_cleanup(struct nouveau_context *nv)
       _nouveau_fence_wait(current, NULL);
       _nouveau_fence_ref(NULL, &current);
       _nouveau_fence_ref(NULL, &nv->fence);
+
+      /* A fence can outlive the context that emitted it: the dri frontend
+       * keeps a drawable's throttle fence across a context change and waits
+       * on it from the next one.  The wait above flushed everything this
+       * context emitted, so drop the context pointer rather than leave
+       * nouveau_fence_kick() a dangling one to chase.
+       */
+      for (struct nouveau_fence *it = fence_list->head; it; it = it->next) {
+         if (it->context != nv)
+            continue;
+         if (it->state == NOUVEAU_FENCE_STATE_EMITTED)
+            it->state = NOUVEAU_FENCE_STATE_FLUSHED;
+         it->context = NULL;
+      }
+
       simple_mtx_unlock(&fence_list->lock);
    }
 }
@@ -271,6 +286,15 @@ nouveau_fence_kick(struct nouveau_fence *fence)
 
    /* wtf, someone is waiting on a fence in flush_notify handler? */
    assert(fence->state != NOUVEAU_FENCE_STATE_EMITTING);
+
+   /* context gone (see nouveau_fence_cleanup()): already flushed, and still
+    * waitable through its bo.
+    */
+   if (!context) {
+      assert(fence->state >= NOUVEAU_FENCE_STATE_FLUSHED);
+      _nouveau_fence_update(screen, false);
+      return true;
+   }
 
    if (fence->state < NOUVEAU_FENCE_STATE_EMITTED) {
       if (PUSH_AVAIL(context->pushbuf) < 16)
