@@ -149,6 +149,43 @@ nouveau_fence_cleanup(struct nouveau_context *nv)
    }
 }
 
+/* Retire every pending fence up to and including @fence.  Fences are emitted
+ * in order on a single channel, so if the gpu is done with @fence it is done
+ * with everything emitted before it.
+ */
+static void
+_nouveau_fence_retire_upto(struct nouveau_screen *screen,
+                           struct nouveau_fence *fence)
+{
+   struct nouveau_fence_list *fence_list = &screen->fence;
+   struct nouveau_fence *it, *next = NULL;
+
+   simple_mtx_assert_locked(&fence_list->lock);
+
+   for (it = fence_list->head; it; it = it->next)
+      if (it == fence)
+         break;
+   if (!it)
+      return;
+
+   for (it = fence_list->head; it; it = next) {
+      bool last = it == fence;
+
+      next = it->next;
+      it->state = NOUVEAU_FENCE_STATE_SIGNALLED;
+
+      nouveau_fence_trigger_work(it);
+      _nouveau_fence_ref(NULL, &it);
+
+      if (last)
+         break;
+   }
+
+   fence_list->head = next;
+   if (!next)
+      fence_list->tail = NULL;
+}
+
 void
 _nouveau_fence_update(struct nouveau_screen *screen, bool flushed)
 {
@@ -282,6 +319,13 @@ _nouveau_fence_wait(struct nouveau_fence *fence, struct util_debug_callback *deb
       }
 
       _nouveau_fence_update(screen, false);
+
+      /* the kernel wait is authoritative: retire on it rather than on the
+       * notifier sequence, which may never match.
+       */
+      if (fence->state < NOUVEAU_FENCE_STATE_SIGNALLED)
+         _nouveau_fence_retire_upto(screen, fence);
+
       if (fence->state != NOUVEAU_FENCE_STATE_SIGNALLED)
          return false;
 
