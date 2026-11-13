@@ -315,6 +315,8 @@ translation_unit:
          state->symbols->add_default_precision_qualifier("samplerExternalOES", ast_precision_low);
          state->symbols->add_default_precision_qualifier("__samplerExternal2DY2YEXT", ast_precision_low);
          state->symbols->add_default_precision_qualifier("samplerCube", ast_precision_low);
+         if (state->EXT_shadow_samplers_enable)
+            state->symbols->add_default_precision_qualifier("sampler2DShadow", ast_precision_low);
          state->symbols->add_default_precision_qualifier("atomic_uint", ast_precision_high);
       }
       _mesa_glsl_initialize_types(state);
