@@ -23,6 +23,8 @@
  *
  */
 
+#include "util/u_endian.h"
+
 #include "nv30/nv30-40_3d.xml.h"
 #include "nv30/nv30_context.h"
 #include "nv30/nv30_format.h"
@@ -238,8 +240,14 @@ nv30_texfmt_table[PIPE_FORMAT_COUNT] = {
    _(DXT3_SRGBA        , DXT3    , 0, C, C, C, C, 2, 1, 0, 3, SRGB, ____),
    _(DXT5_RGBA         , DXT5    , 0, C, C, C, C, 2, 1, 0, 3, NONE, ____),
    _(DXT5_SRGBA        , DXT5    , 0, C, C, C, C, 2, 1, 0, 3, SRGB, ____),
+#if UTIL_ARCH_BIG_ENDIAN
+   /* the card byte-swaps 16-bit texels on BE: L and A trade places */
+   _(L8A8_UNORM        , A8L8    , 0, C, C, C, C, 3, 3, 3, 0, NONE, ____),
+   _(L8A8_SRGB         , A8L8    , 0, C, C, C, C, 3, 3, 3, 0, SRGB, ____),
+#else
    _(L8A8_UNORM        , A8L8    , 0, C, C, C, C, 0, 0, 0, 3, NONE, ____),
    _(L8A8_SRGB         , A8L8    , 0, C, C, C, C, 0, 0, 0, 3, SRGB, ____),
+#endif
    _(R8G8_UNORM        , A8L8    , 0, C, C, 0, 1, 0, 3, x, x, NONE, ____),
    _(R8G8_SNORM        , A8L8    , 0, C, C, 0, 1, 0, 3, x, x, NONE, SSSS),
    _(Z16_UNORM         , Z16     , 0, C, C, C, 1, 3, 3, 3, x, NONE, ____),
