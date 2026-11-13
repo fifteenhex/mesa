@@ -35,6 +35,7 @@
 #include "nv30/nv01_2d.xml.h"
 
 #include "nouveau_fence.h"
+#include "util/u_endian.h"
 #include "nv30/nv30_screen.h"
 #include "nv30/nv30_context.h"
 #include "nv30/nv30_resource.h"
@@ -424,7 +425,14 @@ nv30_screen_fence_update(struct pipe_screen *pscreen)
 {
    struct nv30_screen *screen = nv30_screen(pscreen);
    struct nv04_notify *fence = screen->fence->data;
-   return *(uint32_t *)((char *)screen->notify->map + fence->offset);
+   uint32_t val = *(uint32_t *)((char *)screen->notify->map + fence->offset);
+
+#if UTIL_ARCH_BIG_ENDIAN
+   /* the engine writes the sequence halfword-swapped on BE */
+   val = (val >> 16) | (val << 16);
+#endif
+
+   return val;
 }
 
 static void
