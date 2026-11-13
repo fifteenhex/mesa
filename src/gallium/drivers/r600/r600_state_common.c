@@ -3604,6 +3604,16 @@ uint32_t r600_translate_texformat(struct pipe_screen *screen,
 		S_038010_FORMAT_COMP_W(V_038010_SQ_FORMAT_COMP_SIGNED)
 	};
 
+	/* GL puts 5551's single alpha bit at the bottom of the texel and
+	 * FMT_1_5_5_5 puts its one-bit field at the top, so the fields are
+	 * carved differently and no DST_SEL swizzle lines them up.  Report
+	 * both unsupported and let st fall back to RGBA8.
+	 */
+	if (UTIL_ARCH_BIG_ENDIAN &&
+	    (format == PIPE_FORMAT_A4B4G4R4_UNORM ||
+	     format == PIPE_FORMAT_A1B5G5R5_UNORM))
+		return ~0;
+
 	/* Need to replace the specified texture formats in case of big-endian.
 	 * These formats are formats that have channels with number of bits
 	 * not divisible by 8.
