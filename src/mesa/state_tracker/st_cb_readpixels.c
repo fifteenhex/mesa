@@ -35,6 +35,7 @@
 #include "main/renderbuffer.h"
 #include "util/u_inlines.h"
 #include "util/format/u_format.h"
+#include "util/u_endian.h"
 #include "cso_cache/cso_context.h"
 
 #include "st_atom.h"
@@ -531,6 +532,21 @@ st_ReadPixels(struct gl_context *ctx, GLint x, GLint y,
        * we don't have to blit. */
       if (_mesa_format_matches_format_and_type(rb->Format, format,
                                                type, pack->SwapBytes, NULL)) {
+         goto fallback;
+      }
+
+      /*
+       * On a big-endian host a depth staging texture can come back in GPU
+       * byte order: r600 has no endian control for the DB block, so
+       * db_compatible surfaces are written unswapped and the CPU then reads
+       * every value byte-reversed.  It only bites when a conversion forces
+       * the blit - reading a 24-bit depth buffer as GL_UNSIGNED_SHORT gives
+       * 0x0040 for 0x4000 - because the cases that need no conversion have
+       * already taken the fallback just above.  So take it here too; it is
+       * the path that gets depth right.
+       */
+      if (UTIL_ARCH_BIG_ENDIAN &&
+          util_format_is_depth_or_stencil(dst_format)) {
          goto fallback;
       }
 
